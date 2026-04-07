@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>S&eacute;ance — Markdown to Ghost</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/js-yaml@4/dist/js-yaml.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f4f5f6;
+      color: #333;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .subtitle {
+      color: #738a94;
+      margin-bottom: 2rem;
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      padding: 1.5rem;
+      width: 100%;
+      max-width: 600px;
+      margin-bottom: 1.25rem;
+    }
+
+    .card h2 {
+      font-size: 1rem;
+      margin-bottom: 1rem;
+      color: #15171a;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #555;
+      margin-bottom: 0.3rem;
+    }
+
+    input[type="text"], input[type="password"] {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 0.9rem;
+      margin-bottom: 0.75rem;
+      transition: border-color 0.2s;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: #3eb0ef;
+    }
+
+    .save-btn {
+      background: #3eb0ef;
+      color: #fff;
+      border: none;
+      padding: 0.5rem 1.25rem;
+      border-radius: 4px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .save-btn:hover { background: #2da0df; }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 0.4rem;
+      vertical-align: middle;
+    }
+
+    .status-dot.connected { background: #30cf43; }
+    .status-dot.disconnected { background: #e25440; }
+    .status-dot.unknown { background: #ccc; }
+
+    .connection-status {
+      font-size: 0.8rem;
+      color: #738a94;
+      margin-top: 0.5rem;
+    }
+
+    .drop-zone {
+      border: 2px dashed #d4d9dd;
+      border-radius: 8px;
+      padding: 2.5rem 1rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: #3eb0ef;
+      background: #f0f9ff;
+    }
+
+    .drop-zone p {
+      color: #738a94;
+      font-size: 0.95rem;
+    }
+
+    .drop-zone .browse {
+      color: #3eb0ef;
+      font-weight: 600;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    .drop-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .results {
+      list-style: none;
+    }
+
+    .results li {
+      padding: 0.6rem 0;
+      border-bottom: 1px solid #f0f0f0;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .results li:last-child { border-bottom: none; }
+
+    .results .icon-ok { color: #30cf43; }
+    .results .icon-err { color: #e25440; }
+
+    .results a {
+      color: #3eb0ef;
+      text-decoration: none;
+      margin-left: auto;
+      font-size: 0.8rem;
+      flex-shrink: 0;
+    }
+
+    .results a:hover { text-decoration: underline; }
+
+    .results .err-msg {
+      color: #e25440;
+      font-size: 0.8rem;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid #ddd;
+      border-top-color: #3eb0ef;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .help {
+      font-size: 0.78rem;
+      color: #999;
+      margin-top: 0.25rem;
+    }
+
+    .toggle-key {
+      cursor: pointer;
+      font-size: 0.78rem;
+      color: #3eb0ef;
+      background: none;
+      border: none;
+      padding: 0;
+      margin-bottom: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>S&#233;ance</h1>
+  <p class="subtitle">Channel your Markdown into Ghost</p>
+
+  <!-- Settings -->
+  <div class="card">
+    <h2>Settings</h2>
+    <label for="ghostUrl">Ghost URL</label>
+    <input type="text" id="ghostUrl" placeholder="https://your-blog.com">
+
+    <label for="apiKey">Admin API Key</label>
+    <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.3rem;">
+      <input type="password" id="apiKey" placeholder="64-char hex id:secret" style="margin-bottom:0">
+      <button class="toggle-key" onclick="toggleKeyVisibility()" id="toggleKeyBtn">Show</button>
+    </div>
+    <p class="help">Find this in Ghost Admin &rarr; Settings &rarr; Integrations &rarr; Custom</p>
+
+    <button class="save-btn" onclick="saveSettings()">Save</button>
+    <div class="connection-status" id="connStatus">
+      <span class="status-dot unknown"></span> Not connected
+    </div>
+  </div>
+
+  <!-- Upload -->
+  <div class="card">
+    <h2>Upload Markdown Files</h2>
+    <div class="drop-zone" id="dropZone">
+      <p>Drag &amp; drop <code>.md</code> files here, or <span class="browse">browse</span></p>
+      <input type="file" id="fileInput" accept=".md,.markdown" multiple>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div class="card" id="resultsCard" style="display:none">
+    <h2>Results</h2>
+    <ul class="results" id="resultsList"></ul>
+  </div>
+
+<script>
+// ── Helpers ──────────────────────────────────────────────
+
+function base64UrlEncode(data) {
+  if (typeof data === 'string') {
+    data = new TextEncoder().encode(data);
+  }
+  let binary = '';
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function createJWT(apiKey) {
+  const [id, secret] = apiKey.split(':');
+  if (!id || !secret) throw new Error('Invalid API key format. Expected id:secret');
+
+  const header = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT', kid: id }));
+  const now = Math.floor(Date.now() / 1000);
+  const payload = base64UrlEncode(JSON.stringify({
+    iat: now,
+    exp: now + 300,
+    aud: '/admin/'
+  }));
+
+  const signingInput = `${header}.${payload}`;
+
+  // Convert hex secret to bytes
+  const keyBytes = new Uint8Array(secret.match(/.{1,2}/g).map(b => parseInt(b, 16)));
+
+  const key = await crypto.subtle.importKey(
+    'raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+  );
+
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(signingInput));
+  return `${signingInput}.${base64UrlEncode(new Uint8Array(sig))}`;
+}
+
+function parseFrontmatter(content) {
+  const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
+  if (!match) return { meta: {}, body: content };
+
+  try {
+    const meta = jsyaml.load(match[1]) || {};
+    return { meta, body: match[2] };
+  } catch {
+    return { meta: {}, body: content };
+  }
+}
+
+function titleFromFilename(name) {
+  return name.replace(/\.(md|markdown)$/i, '').replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+}
+
+// ── Settings ─────────────────────────────────────────────
+
+function loadSettings() {
+  const url = localStorage.getItem('ghost_url') || '';
+  const key = localStorage.getItem('ghost_api_key') || '';
+  document.getElementById('ghostUrl').value = url;
+  document.getElementById('apiKey').value = key;
+  if (url && key) testConnection(url, key);
+}
+
+async function saveSettings() {
+  const url = document.getElementById('ghostUrl').value.replace(/\/+$/, '');
+  const key = document.getElementById('apiKey').value.trim();
+  localStorage.setItem('ghost_url', url);
+  localStorage.setItem('ghost_api_key', key);
+  await testConnection(url, key);
+}
+
+async function testConnection(url, key) {
+  const el = document.getElementById('connStatus');
+  try {
+    const token = await createJWT(key);
+    const res = await fetch(`${url}/ghost/api/admin/site/`, {
+      headers: { Authorization: `Ghost ${token}` }
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    el.innerHTML = `<span class="status-dot connected"></span> Connected to <strong>${data.site?.title || url}</strong>`;
+  } catch (e) {
+    el.innerHTML = `<span class="status-dot disconnected"></span> Connection failed: ${e.message}`;
+  }
+}
+
+function toggleKeyVisibility() {
+  const input = document.getElementById('apiKey');
+  const btn = document.getElementById('toggleKeyBtn');
+  if (input.type === 'password') {
+    input.type = 'text';
+    btn.textContent = 'Hide';
+  } else {
+    input.type = 'password';
+    btn.textContent = 'Show';
+  }
+}
+
+// ── Upload ───────────────────────────────────────────────
+
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  handleFiles(e.dataTransfer.files);
+});
+fileInput.addEventListener('change', () => handleFiles(fileInput.files));
+
+async function handleFiles(files) {
+  const url = localStorage.getItem('ghost_url');
+  const key = localStorage.getItem('ghost_api_key');
+
+  if (!url || !key) {
+    alert('Please configure your Ghost URL and Admin API key first.');
+    return;
+  }
+
+  const resultsCard = document.getElementById('resultsCard');
+  const resultsList = document.getElementById('resultsList');
+  resultsCard.style.display = '';
+  resultsList.innerHTML = '';
+
+  for (const file of files) {
+    if (!file.name.match(/\.(md|markdown)$/i)) continue;
+
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="spinner"></span> Uploading <strong>${file.name}</strong>...`;
+    resultsList.appendChild(li);
+
+    try {
+      const text = await file.text();
+      const { meta, body } = parseFrontmatter(text);
+      const html = marked.parse(body);
+
+      const postData = {
+        posts: [{
+          title: meta.title || titleFromFilename(file.name),
+          html,
+          status: meta.status || 'draft',
+        }]
+      };
+
+      if (meta.tags) {
+        postData.posts[0].tags = Array.isArray(meta.tags)
+          ? meta.tags.map(t => typeof t === 'string' ? { name: t } : t)
+          : [{ name: String(meta.tags) }];
+      }
+      if (meta.excerpt || meta.custom_excerpt) {
+        postData.posts[0].custom_excerpt = meta.excerpt || meta.custom_excerpt;
+      }
+      if (meta.feature_image) {
+        postData.posts[0].feature_image = meta.feature_image;
+      }
+      if (meta.featured != null) {
+        postData.posts[0].featured = Boolean(meta.featured);
+      }
+      if (meta.slug) {
+        postData.posts[0].slug = meta.slug;
+      }
+
+      const token = await createJWT(key);
+      const res = await fetch(`${url}/ghost/api/admin/posts/?source=html`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Ghost ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(postData),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        const msg = err.errors?.[0]?.message || `HTTP ${res.status}`;
+        throw new Error(msg);
+      }
+
+      const data = await res.json();
+      const post = data.posts[0];
+      const editUrl = `${url}/ghost/#/editor/post/${post.id}`;
+      li.innerHTML = `<span class="icon-ok">&#10003;</span> <strong>${post.title}</strong> created as draft <a href="${editUrl}" target="_blank">Edit &rarr;</a>`;
+    } catch (e) {
+      li.innerHTML = `<span class="icon-err">&#10007;</span> <strong>${file.name}</strong> <span class="err-msg">${e.message}</span>`;
+    }
+  }
+
+  fileInput.value = '';
+}
+
+// ── Init ─────────────────────────────────────────────────
+loadSettings();
+</script>
+
+</body>
+</html>
