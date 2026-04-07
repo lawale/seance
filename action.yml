@@ -1,4 +1,4 @@
-name: 'Séance'
+name: 'Séance Ghost'
 description: 'Sync Markdown files to Ghost CMS — create, update, and unpublish posts from your repo'
 branding:
   icon: 'upload-cloud'
