@@ -5,7 +5,7 @@ Publish Markdown files to Ghost CMS. Two ways to do it: a browser-based uploader
 ## What's in the repo
 
 ```
-web/index.html   # Static web UI — drag-and-drop Markdown uploader
+docs/index.html  # Static web UI — drag-and-drop Markdown uploader
 action.yml       # (planned) GitHub Action for CI/CD publishing
 ```
 
@@ -17,7 +17,7 @@ A single HTML file. No build step, no dependencies to install. Open it in a brow
 
 1. In your Ghost Admin, go to **Settings > Integrations > Add custom integration**
 2. Copy the **Admin API Key** (looks like `64hexchars:64hexchars`)
-3. Open `web/index.html` in your browser
+3. Open `docs/index.html` in your browser
 4. Paste your Ghost URL and API key, hit Save
 
 Your credentials stay in `localStorage`. Nothing leaves your browser except the API calls to your Ghost instance.
@@ -69,13 +69,13 @@ Planned features:
 Open the file directly:
 
 ```sh
-open web/index.html
+open docs/index.html
 ```
 
 If your Ghost instance blocks `file://` origins (CORS), serve it locally instead:
 
 ```sh
-cd web && python3 -m http.server 8080
+cd docs && python3 -m http.server 8080
 ```
 
 Then visit `http://localhost:8080`.
