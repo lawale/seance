@@ -1,0 +1,35 @@
+name: 'Séance'
+description: 'Sync Markdown files to Ghost CMS — create, update, and unpublish posts from your repo'
+branding:
+  icon: 'upload-cloud'
+  color: 'purple'
+
+inputs:
+  ghost-url:
+    description: 'Your Ghost instance URL (e.g. https://blog.example.com)'
+    required: true
+  ghost-admin-api-key:
+    description: 'Ghost Admin API key in id:secret format'
+    required: true
+  posts-dir:
+    description: 'Directory containing Markdown post files'
+    required: false
+    default: 'posts/'
+  default-status:
+    description: 'Default post status when not specified in frontmatter'
+    required: false
+    default: 'draft'
+
+outputs:
+  created:
+    description: 'Number of posts created'
+  updated:
+    description: 'Number of posts updated'
+  unpublished:
+    description: 'Number of posts unpublished (deleted files)'
+  errors:
+    description: 'Number of files that failed to process'
+
+runs:
+  using: 'node20'
+  main: 'dist/index.js'
